@@ -1,1 +1,20 @@
-FOX-0125 R07 TEST. Upload these five files to the existing Pages root. Nine R43 preset references are bundled, not the private library or credentials. All source presets are HTTP Stalker; no native Stalker login. Configure a provider-approved HTTPS POST JSON {mac} API returning M3U, or authorized HTTPS M3U export. No real server or iPhone playback test. Existing Xtream/M3U controls retained. URLs in public web code are visible.
+FOX-0125 R08 SIMPLE CONNECT
+
+Upload these files to the existing GitHub Pages root:
+- index.html
+- app.js
+- style.css
+- sw.js
+- README.txt
+
+Highlights:
+- Simpler portal screen
+- Preset TVOnline portals from R43
+- One MAC / ID line
+- Auto Connect checkbox
+- GO button
+- Player and library preserved
+
+Important:
+- Legacy HTTP Stalker presets still need a provider-compatible HTTPS endpoint or M3U URL for browser playback.
+- Native Stalker device login is not implemented in this browser edition.

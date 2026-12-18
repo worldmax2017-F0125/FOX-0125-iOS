@@ -1,86 +1,214 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const words={source:'افزودن لیست',load:'بارگذاری M3U',direct:'پخش لینک',file:'ورود فایل M3U',hint:'لینک HTTPS توصیه می‌شود. سرور لیست باید دسترسی مرورگر را مجاز کند.',privacy:'اطلاعات لیست فقط در همین نشست می‌ماند.'};
-const originals={};let fa=false,items=[],kind='ALL',limit=100,playing=null;
-const msg=(en,per)=>{$('status').textContent=fa?per:en};
-function valid(s,base){try{const u=base?new URL(s,base):new URL(s);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
-function parse(text,base){let out=[],pending=null;for(const raw of text.replace(/^\uFEFF/,'').split(/\r?\n/)){const l=raw.trim();if(l.startsWith('#EXTINF:')){let q=false,idx=-1;for(let i=8;i<l.length;i++){if(l[i]==='"')q=!q;if(l[i]===','&&!q){idx=i;break}}const attrs=idx<0?l:l.slice(0,idx);const group=attrs.match(/group-title="([^"]*)"/i)?.[1]||'Other';const name=idx<0?'Stream':l.slice(idx+1).trim();const label=group+' '+name;const type=/\b(series|season|episode)\b|سریال/i.test(label)?'SERIES':/\b(vod|movie|movies|film|cinema)\b|فیلم/i.test(label)?'VOD':'LIVE';pending={name,group,type};}else if(l&&!l.startsWith('#')){const url=valid(l,base);if(url)out.push({...pending||{name:'Stream '+(out.length+1),group:'Other',type:'LIVE'},url});pending=null;}}return out}
-function groups(){const sel=$('groups');sel.replaceChildren(new Option(fa?'همه گروه‌ها':'All groups',''));for(const g of [...new Set(items.map(x=>x.group))].sort())sel.add(new Option(g,g));}
-function render(){const q=$('search').value.toLowerCase(),g=$('groups').value;const filtered=items.filter(x=>(kind==='ALL'||x.type===kind)&&(!g||x.group===g)&&(x.name+' '+x.group).toLowerCase().includes(q));$('count').textContent=filtered.length+' / '+items.length;$('channels').replaceChildren();for(const x of filtered.slice(0,limit)){const b=document.createElement('button');b.className='channel'+(x===playing?' playing':'');const span=document.createElement('span');span.textContent=x.name;const sm=document.createElement('small');sm.textContent=x.group+' · '+x.type;b.append(span,sm);b.onclick=()=>play(x);$('channels').append(b)}$('more').hidden=filtered.length<=limit;}
-function play(x){playing=x;$('now').textContent=x.name;const v=$('player');v.pause();v.src=x.url;v.load();msg('Opening stream…','در حال اتصال…');v.play().catch(()=>{if(playing===x)msg('Tap ▶ to start. If playback fails, check stream format and HTTPS.','برای پخش ▶ را بزنید. در صورت خطا فرمت و HTTPS را بررسی کنید.')});if(x.type==='LIVE')$('livePanel').hidden=false;render();refreshLive()}
-function importText(text,base){if(/#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(text)){if(base){play({name:'HLS stream',url:base});return}throw Error('Local HLS manifests are not supported as playlists.')}items=parse(text,base);limit=100;groups();render();refreshLive();msg(items.length+' streams loaded',items.length+' شبکه بارگذاری شد');}
-$('load').onsubmit=async e=>{e.preventDefault();const url=valid($('url').value);if(!url)return;msg('Loading playlist…','در حال بارگذاری…');try{const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);importText(await r.text(),r.url)}catch(e){msg('Playlist unavailable: '+e.message+'. Try importing a file.','خطای دریافت لیست. فایل M3U را وارد کنید.')}};
-$('direct').onclick=()=>{const url=valid($('url').value);if(url)play({name:'Direct stream',url});else msg('Enter a valid stream URL','لینک معتبر وارد کنید')};
-$('file').onchange=async()=>{try{const f=$('file').files[0];if(f)importText(await f.text())}catch(e){msg(e.message,'خطای خواندن فایل')}};
-$('player').onerror=()=>{const c=$('player').error?.code;msg('Playback error '+c+' — check stream, HTTPS and codec.','خطای پخش '+c+' — لینک، HTTPS و کدک را بررسی کنید.')};$('player').onplaying=()=>msg('Playing','در حال پخش');$('search').oninput=$('groups').onchange=()=>{limit=100;render()};$('more').onclick=()=>{limit+=100;render()};$('tabs').onclick=e=>{if(!e.target.dataset.kind)return;kind=e.target.dataset.kind;for(const b of $('tabs').children)b.classList.toggle('active',b===e.target);limit=100;render()};$('lang').onclick=()=>{fa=!fa;document.documentElement.lang=fa?'fa':'en';document.documentElement.dir=fa?'rtl':'ltr';$('lang').textContent=fa?'English':'فارسی';for(const el of document.querySelectorAll('[data-t]')){const k=el.dataset.t;originals[k]??=el.textContent;el.textContent=fa?words[k]:originals[k]}$('search').placeholder=fa?'جستجوی شبکه':'Search channels';groups();render()};groups();render();if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const presets=[
+  {name:'Automatic Portal',address:''},
+  {name:'FC 1111',address:'http://mag.dndnscloud.ru/c/'},
+  {name:'FC 1112',address:'http://barely51108.wd.business-cloud-8.ru/c/'},
+  {name:'FC 1113',address:'http://tv.business-cloud-8.ru/c/'},
+  {name:'FC 1114',address:'http://pro.business-cloud-8.ru/c/'},
+  {name:'FC 1115',address:'http://cf.business-cloud-8.ru/c/'},
+  {name:'Default 6',address:'http://cf.max9t9.live/c/'},
+  {name:'FLY Portal 1',address:'http://cdn4k.co/c/'},
+  {name:'FLY Portal 2',address:'http://satin.live/c/'},
+  {name:'FLY Portal 3',address:'http://starmaxx.live/c/'}
+];
+let items=[],kind='ALL',limit=100,playing=null,touch=null,quickSeq=0,quickAbort=null;
+const status=t=>$('status').textContent=t;
+const qstatus=t=>$('quickStatus').textContent=t;
+const idstatus=t=>$('idStatus').textContent=t;
 
-function liveItems(){return items.filter(x=>x.type==='LIVE')}
-function refreshLive(){const live=liveItems();$('zap').hidden=!live.length||!!(playing&&playing.type&&playing.type!=='LIVE');if($('zap').hidden)$('livePanel').hidden=true;if($('livePanel').hidden)return;const q=$('liveSearch').value.toLowerCase();$('liveRows').replaceChildren();for(const [i,x] of live.entries()){if(!x.name.toLowerCase().includes(q))continue;const b=document.createElement('button');b.className='channel'+(x===playing?' playing':'');b.textContent=(i+1)+' · '+x.name;b.onclick=()=>play(x);$('liveRows').append(b)}const active=$('liveRows').querySelector('.playing');if(active){const panel=$('liveRows');if(active.offsetTop<panel.scrollTop)panel.scrollTop=active.offsetTop;else if(active.offsetTop+active.offsetHeight>panel.scrollTop+panel.clientHeight)panel.scrollTop=active.offsetTop+active.offsetHeight-panel.clientHeight;}}
-function zap(d){if($('zap').hidden)return;const a=liveItems();if(!a.length)return;const i=a.indexOf(playing);play(a[i<0?(d>0?0:a.length-1):(i+d+a.length)%a.length])}
-$('prev').onclick=()=>zap(-1);$('next').onclick=()=>zap(1);$('liveList').onclick=()=>{$('livePanel').hidden=!$('livePanel').hidden;refreshLive()};$('liveSearch').oninput=refreshLive;
-let touch=null;for(const el of [$('player'),$('zap')]){el.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});el.addEventListener('touchend',e=>{if(!touch||!e.changedTouches.length)return;const p=e.changedTouches[0],dy=p.clientY-touch.y,dx=p.clientX-touch.x;touch=null;if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.5){if(e.cancelable)e.preventDefault();zap(dy<0?1:-1)}},{passive:false});el.addEventListener('touchcancel',()=>touch=null)}
-
-function getLocal(k){try{return localStorage.getItem(k)}catch{return null}}
 function setLocal(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}
-let id=getLocal('fox-device-id');if(!id){id='FOX-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();if(!setLocal('fox-device-id',id))$('idStatus').textContent='Temporary ID — browser storage unavailable'}
-$('deviceId').value=id;$('portalMac').value=getLocal('fox-portal-mac')||'';
-$('copyId').onclick=async()=>{try{await navigator.clipboard.writeText(id);$('idStatus').textContent='ID copied'}catch{$('deviceId').select();$('idStatus').textContent='Select and copy ID manually'}};
-function normalizeMac(s){return s.replace(/[^0-9a-f]/gi,'').toUpperCase().match(/.{1,2}/g)?.join(':')||''}
-$('portalMac').addEventListener('blur',()=>{$('portalMac').value=normalizeMac($('portalMac').value)});
-$('saveMac').onclick=()=>{const v=normalizeMac($('portalMac').value);$('portalMac').value=v;if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v)){$('idStatus').textContent='Enter all 12 hexadecimal digits';return}$('idStatus').textContent=setLocal('fox-portal-mac',v)?'Saved locally — not activated':'Storage unavailable'};
-const provider=$('providerUrl'), remember=$('rememberProvider'), auto=$('autoProvider'), conn=$('connectionStatus');
-provider.value=getLocal('fox-provider-url')||'';remember.checked=!!provider.value;auto.checked=remember.checked&&getLocal('fox-provider-auto')==='1';
-function clearProvider(){setLocal('fox-provider-url','');setLocal('fox-provider-auto','0')}
-remember.onchange=()=>{if(!remember.checked){auto.checked=false;clearProvider()}};auto.onchange=()=>{if(auto.checked&&!remember.checked){auto.checked=false;conn.textContent='Enable Remember URL first'}else setLocal('fox-provider-auto',auto.checked?'1':'0')};
-$('forgetProvider').onclick=()=>{clearProvider();provider.value='';remember.checked=auto.checked=false;conn.textContent='Connection forgotten'};
-let pendingRequest=0;
-async function connectProvider(){const url=valid(provider.value.trim());if(!url||!url.startsWith('https:')){conn.textContent='Enter an authorized HTTPS M3U playlist URL';return}const seq=++pendingRequest;conn.textContent='Connecting…';const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const txt=await r.text();if(seq!==pendingRequest)return;if(!/^\s*#EXTM3U/m.test(txt))throw Error('Not an M3U playlist. Ask provider for an M3U export.');importText(txt,r.url);conn.textContent='Playlist received';if(remember.checked){if(!setLocal('fox-provider-url',url))conn.textContent+=' — storage unavailable';else setLocal('fox-provider-auto',auto.checked?'1':'0')}else clearProvider()}catch(e){if(seq===pendingRequest)conn.textContent=e.name==='AbortError'?'Connection timeout':e instanceof TypeError?'Network or CORS blocked. Ask provider for browser-compatible HTTPS M3U.':e.message}finally{clearTimeout(timer)}}
-$('connectProvider').onclick=connectProvider;
+function getLocal(k){try{return localStorage.getItem(k)||''}catch{return ''}}
+function valid(s,base){try{const u=base?new URL(s,base):new URL(s);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
+function httpsUrl(s){const u=valid((s||'').trim());return u&&u.startsWith('https:')?u:''}
+function normalizeMac(v){const h=(v||'').toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,12);return h.match(/.{1,2}/g)?.join(':')||''}
+function makeDeviceId(){
+  let id=getLocal('fox-device-id-r08');
+  if(!id){
+    const bytes=crypto.getRandomValues(new Uint8Array(8));
+    id='FOX-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+    setLocal('fox-device-id-r08',id);
+  }
+  return id;
+}
+function parse(text,base){
+  const out=[]; let pending=null;
+  for(const raw of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line) continue;
+    if(line.startsWith('#EXTINF:')){
+      let idx=-1,q=false;
+      for(let i=8;i<line.length;i++){ if(line[i]==='"') q=!q; if(line[i]===','&&!q){idx=i;break;} }
+      const attrs=idx<0?line:line.slice(0,idx);
+      const group=(attrs.match(/group-title="([^"]*)"/i)||[])[1]||'Other';
+      const name=(idx<0?'Stream':line.slice(idx+1).trim())||'Stream';
+      const label=(group+' '+name);
+      const type=/\b(series|season|episode)\b|سریال/i.test(label)?'SERIES':/\b(movie|film|vod)\b|فیلم/i.test(label)?'VOD':'LIVE';
+      pending={name,group,type};
+    }else if(!line.startsWith('#')){
+      const url=valid(line,base);
+      if(url){ const p=pending||{name:url.split('/').pop()||'Stream',group:'Other',type:'LIVE'}; out.push({...p,url}); }
+      pending=null;
+    }
+  }
+  return out;
+}
+function groups(){
+  const sel=$('groups');
+  sel.replaceChildren(new Option('All groups',''));
+  const vals=[...new Set(items.map(x=>x.group))].sort((a,b)=>a.localeCompare(b));
+  vals.forEach(g=>sel.add(new Option(g,g)));
+}
+function render(){
+  const q=$('search').value.toLowerCase();
+  const g=$('groups').value;
+  const list=items.filter(x=>(kind==='ALL'||x.type===kind)&&(!g||x.group===g)&&((x.name+' '+x.group).toLowerCase().includes(q)));
+  $('count').textContent=list.length+' / '+items.length;
+  $('channels').replaceChildren();
+  list.slice(0,limit).forEach(x=>{
+    const b=document.createElement('button');
+    b.className='channel'+(x===playing?' playing':'');
+    b.innerHTML='<span>'+escapeHtml(x.name)+'</span><small>'+escapeHtml(x.group)+'</small>';
+    b.onclick=()=>play(x);
+    $('channels').appendChild(b);
+  });
+  $('more').hidden=list.length<=limit;
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function play(x){
+  playing=x;
+  $('now').textContent=x.name;
+  const v=$('player');
+  v.pause();
+  v.src=x.url;
+  v.load();
+  status('Opening stream…');
+  v.play().catch(()=>status('Tap Play. Check stream, codec, HTTPS.'));
+  render(); refreshLive();
+}
+function liveItems(){return items.filter(x=>x.type==='LIVE')}
+function refreshLive(){
+  const list=liveItems();
+  $('zap').hidden=!list.length;
+  if($('livePanel').hidden) return;
+  const q=$('liveSearch').value.toLowerCase();
+  $('liveRows').replaceChildren();
+  list.filter(x=>(x.name+' '+x.group).toLowerCase().includes(q)).slice(0,1000).forEach((x,i)=>{
+    const b=document.createElement('button');
+    b.className='channel'+(x===playing?' playing':'');
+    b.innerHTML='<span>'+(i+1)+' · '+escapeHtml(x.name)+'</span><small>'+escapeHtml(x.group)+'</small>';
+    b.onclick=()=>play(x);
+    $('liveRows').appendChild(b);
+  });
+}
+function zap(step){
+  const list=liveItems(); if(!list.length) return;
+  const i=Math.max(0,list.indexOf(playing));
+  play(list[(i+step+list.length)%list.length]);
+}
+function quickModeHint(){
+  $('quickHint').textContent=$('quickMode').value==='api'
+    ? 'Only use a provider-documented HTTPS API that accepts POST JSON {mac} and returns an authorized M3U playlist.'
+    : 'Use the exact HTTPS M3U URL issued by your provider.';
+}
+function loadPresetUI(){
+  const pick=$('preset');
+  pick.replaceChildren();
+  presets.forEach((p,i)=>pick.add(new Option(p.name,String(i))));
+  const saved=getLocal('fox-r08-preset')||'0';
+  pick.value=saved;
+}
+async function quickConnect(){
+  const mac=normalizeMac($('quickMac').value||$('deviceId').value);
+  $('quickMac').value=mac;
+  if(!mac){ qstatus('Enter MAC / ID'); return; }
+  setLocal('fox-r08-mac',mac);
+  $('deviceId').value=mac.startsWith('FOX-')?mac:makeDeviceId();
+  setLocal('fox-r08-auto',$('quickAuto').checked?'1':'0');
+  setLocal('fox-r08-preset',$('preset').value);
+  idstatus('Saved');
 
-const xc=$('xcStatus');let xcSeq=0,xcAbort=null;function diagnostic(message){const el=$('diag');el.textContent=(new Date().toLocaleTimeString()+' '+message+'\n'+el.textContent).slice(0,4000)}
-function xcBase(raw){const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Use an HTTPS server address without credentials or query');return u.href.replace(/\/+$/,'')}
-function xcUrl(base,user,pass,action){const u=new URL(base+'/player_api.php');u.searchParams.set('username',user);u.searchParams.set('password',pass);if(action)u.searchParams.set('action',action);return u}
-async function xcJson(url,signal){const r=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);try{return await r.json()}catch{throw Error('Invalid API response (expected JSON)')}}
-function xcRows(rows,groups,base,user,pass,type){if(!Array.isArray(rows))throw Error('Invalid channel response');const map=new Map((Array.isArray(groups)?groups:[]).map(g=>[String(g.category_id),String(g.category_name)]));return rows.filter(x=>/^\d+$/.test(String(x.stream_id))).map(x=>{const ext=type==='LIVE'?'m3u8':(/^[a-z0-9]{1,8}$/i.test(x.container_extension||'')?x.container_extension:'mp4');return {name:String(x.name||'Stream'),group:map.get(String(x.category_id))||type,type,url:base+'/'+(type==='LIVE'?'live':'movie')+'/'+encodeURIComponent(user)+'/'+encodeURIComponent(pass)+'/'+x.stream_id+'.'+ext}})}
-function forgetXC(){setLocal('fox-xc-profile','');$('xcAuto').checked=$('xcRemember').checked=false}
-async function connectXC(){let base,user=$('xcUser').value.trim(),pass=$('xcPass').value;try{base=xcBase($('xcServer').value.trim());if(!user||!pass)throw Error('Enter username and password')}catch(e){xc.textContent=e.message;return}const seq=++xcSeq;xcAbort?.abort();const controller=xcAbort=new AbortController();const timer=setTimeout(()=>controller.abort(),30000);xc.textContent='Authenticating…';try{const info=await xcJson(xcUrl(base,user,pass),controller.signal);if(String(info?.user_info?.auth)!=='1')throw Error('Provider rejected credentials');if(info.user_info.status&&String(info.user_info.status).toLowerCase()!=='active')throw Error('Subscription is not active');const get=a=>xcJson(xcUrl(base,user,pass,a),controller.signal);const result=await Promise.allSettled([get('get_live_streams'),get('get_live_categories'),get('get_vod_streams'),get('get_vod_categories')]);if(seq!==xcSeq)return;const val=i=>result[i].status==='fulfilled'?result[i].value:[];const live=xcRows(val(0),val(1),base,user,pass,'LIVE'),vod=xcRows(val(2),val(3),base,user,pass,'VOD');if(!live.length&&!vod.length)throw Error('Account authorized but no playable Live/VOD returned');items=[...live,...vod];playing=null;kind='ALL';for(const b of $('tabs').children)b.classList.toggle('active',b.dataset.kind==='ALL');limit=100;groups();render();refreshLive();xc.textContent='Connected • '+live.length+' Live / '+vod.length+' VOD';diagnostic('Xtream authorized; Live '+live.length+', VOD '+vod.length);if($('xcRemember').checked){if(!setLocal('fox-xc-profile',JSON.stringify({base,user,pass,auto:$('xcAuto').checked})))xc.textContent+=' • storage unavailable'}else forgetXC()}catch(e){if(seq!==xcSeq)return;const msg=e.name==='AbortError'?'Connection timeout':e instanceof TypeError?'Network / TLS / CORS blocked by provider':e.message;xc.textContent=msg;diagnostic(msg)}finally{clearTimeout(timer)}}
-$('xcConnect').onclick=connectXC;$('xcDisconnect').onclick=()=>{++xcSeq;xcAbort?.abort();forgetXC();$('xcPass').value='';$('player').pause();$('player').removeAttribute('src');$('player').load();items=[];playing=null;groups();render();refreshLive();xc.textContent='Disconnected'};$('xcRemember').onchange=()=>{if(!$('xcRemember').checked)forgetXC()};$('xcAuto').onchange=()=>{if($('xcAuto').checked&&!$('xcRemember').checked){$('xcAuto').checked=false;xc.textContent='Enable Remember first'}};
-try{const saved=JSON.parse(getLocal('fox-xc-profile')||'null');if(saved){$('xcServer').value=saved.base;$('xcUser').value=saved.user;$('xcPass').value=saved.pass;$('xcRemember').checked=true;$('xcAuto').checked=!!saved.auto;}}catch{}
+  const preset=presets[Number($('preset').value)]||presets[0];
+  const mode=$('quickMode').value;
+  let url=httpsUrl($('quickUrl').value);
+  if(!url){
+    const pName=preset?.name||'portal';
+    qstatus(pName+' selected. This legacy portal needs a provider-approved HTTPS endpoint or M3U URL for browser playback. MAC / ID saved.');
+    return;
+  }
+  const seq=++quickSeq;
+  quickAbort?.abort();
+  const c=quickAbort=new AbortController();
+  const timer=setTimeout(()=>c.abort(),25000);
+  qstatus('Connecting…');
+  try{
+    const opts={signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+    if(mode==='api'){
+      opts.method='POST';
+      opts.headers={'Content-Type':'application/json'};
+      opts.body=JSON.stringify({mac});
+    }
+    const r=await fetch(url,opts);
+    if(!r.ok) throw Error('HTTP '+r.status);
+    const body=await r.text();
+    if(seq!==quickSeq) return;
+    if(!/^\s*#EXTM3U(?:\s|$)/.test(body.replace(/^\uFEFF/,''))) throw Error('Provider did not return M3U');
+    if(/#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(body)) throw Error('Single HLS stream: use direct Play URL');
+    const list=parse(body,r.url||url).filter(x=>x.url.startsWith('https:'));
+    if(!list.length) throw Error('No HTTPS playable entries returned');
+    items=list; playing=null; kind='ALL'; limit=100;
+    [...$('tabs').children].forEach(b=>b.classList.toggle('active',b.dataset.kind==='ALL'));
+    groups(); render(); refreshLive();
+    qstatus('Connected • '+list.length+' streams');
+    status('Playlist loaded');
+    $('library').scrollIntoView({block:'start'});
+  }catch(e){
+    const msg=e.name==='AbortError'?'Connection timeout':e instanceof TypeError?'Network / TLS / CORS blocked by provider':e.message;
+    qstatus(msg);
+  }finally{ clearTimeout(timer); }
+}
 
-const profileKey='fox-portal-profiles-v5', selectedKey='fox-portal-selected-v5';
-let profiles=[];try{const v=JSON.parse(getLocal(profileKey)||'[]');if(Array.isArray(v))profiles=v.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string')}catch{}
-let selected=getLocal(selectedKey)||'';const portalMsg=t=>$('portalStatus').textContent=t;
-function httpsUrl(s){const u=valid(s.trim());return u&&u.startsWith('https:')?u:null}
-function drawPortals(){const el=$('portalList');el.replaceChildren(new Option('New / Add portal',''));for(const x of profiles)el.add(new Option(x.name,x.id));el.value=selected}
-function showPortal(){const x=profiles.find(x=>x.id===selected);$('portalName').value=x?.name||'';$('portalAddress').value=x?.address||'';$('profileMac').value=x?.mac||'';$('portalPlaylist').value=x?.playlist||'';$('portalRemember').checked=!!x?.playlist;$('portalAuto').checked=!!x?.auto;drawPortals()}
-function persistPortals(){const ok=setLocal(profileKey,JSON.stringify(profiles));return setLocal(selectedKey,selected)&&ok}
-$('portalList').onchange=()=>{selected=$('portalList').value;setLocal(selectedKey,selected);showPortal()};$('portalNew').onclick=()=>{selected='';showPortal();portalMsg('Enter a new authorized portal profile')};
-$('profileMac').onblur=()=>{$('profileMac').value=normalizeMac($('profileMac').value)};
-$('portalRemember').onchange=()=>{if(!$('portalRemember').checked)$('portalAuto').checked=false};$('portalAuto').onchange=()=>{if($('portalAuto').checked&&!$('portalRemember').checked){$('portalAuto').checked=false;portalMsg('Enable Remember first')}};
-$('portalSave').onclick=()=>{const name=$('portalName').value.trim(),address=$('portalAddress').value.trim(),mac=normalizeMac($('profileMac').value),raw=$('portalPlaylist').value.trim(),playlist=raw?httpsUrl(raw):'';if(!name){portalMsg('Enter profile name');return}if(address&&!httpsUrl(address)){portalMsg('Portal address must use HTTPS');return}if(mac&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)){portalMsg('Enter all 12 hexadecimal digits');return}if(raw&&!playlist){portalMsg('Playlist must use HTTPS');return}if(!selected)selected=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');const obj={id:selected,name,address,mac,playlist:$('portalRemember').checked?playlist:'',auto:!!(playlist&&$('portalRemember').checked&&$('portalAuto').checked)};profiles=profiles.filter(x=>x.id!==selected);profiles.push(obj);drawPortals();portalMsg(persistPortals()?'Portal saved locally. No MAC authentication performed.':'Storage unavailable; profile kept for this session')};
-$('portalDelete').onclick=()=>{profiles=profiles.filter(x=>x.id!==selected);selected='';persistPortals();showPortal();portalMsg('Profile deleted')};
-let portalSeq=0,portalAbort;async function goPortal(){const url=httpsUrl($('portalPlaylist').value);if(!url){portalMsg('Ask your provider for an authorized HTTPS M3U export. MAC-only login is unsupported.');return}const seq=++portalSeq;portalAbort?.abort();xcAbort?.abort();++xcSeq;++pendingRequest;const c=portalAbort=new AbortController(),timer=setTimeout(()=>c.abort(),25000);portalMsg('Connecting…');try{const r=await fetch(url,{signal:c.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);const t=await r.text();if(seq!==portalSeq)return;if(!/^\s*#EXTM3U/m.test(t))throw Error('Provider did not return an M3U playlist');if(/#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(t))throw Error('Use Play URL for a single HLS stream');const list=parse(t,r.url);if(!list.length)throw Error('Playlist contains no valid stream URLs');$('player').pause();$('player').removeAttribute('src');$('player').load();playing=null;items=list;kind='ALL';for(const b of $('tabs').children)b.classList.toggle('active',b.dataset.kind==='ALL');limit=100;groups();render();refreshLive();portalMsg('Connected • '+items.length+' streams');diagnostic('Portal playlist received: '+items.length);$('library').scrollIntoView({block:'start'});}catch(e){if(seq===portalSeq)portalMsg(e.name==='AbortError'?'Connection timeout':e instanceof TypeError?'Network / TLS / CORS blocked. Contact provider.':e.message)}finally{clearTimeout(timer)}}
-$('portalGo').onclick=goPortal;showPortal();if(!getLocal('fox-quick-v6')&&$('portalAuto').checked&&$('portalPlaylist').value)goPortal();else if(!getLocal('fox-quick-v6')&&$('xcAuto').checked&&$('xcRemember').checked)connectXC();else if(!getLocal('fox-quick-v6')&&auto.checked&&provider.value)connectProvider();
+$('quickConnect').onclick=quickConnect;
+$('quickMode').onchange=quickModeHint;
+$('quickMac').onblur=()=>{$('quickMac').value=normalizeMac($('quickMac').value)};
+$('saveMac').onclick=()=>{
+  const mac=normalizeMac($('quickMac').value||$('deviceId').value);
+  if(!mac){idstatus('Enter MAC / ID first');return}
+  $('quickMac').value=mac; setLocal('fox-r08-mac',mac); idstatus('Saved locally');
+};
+$('copyId').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('deviceId').value); idstatus('Copied')}catch{ idstatus('Copy failed') }
+};
+$('player').onerror=()=>status('Playback error');
+$('player').onplaying=()=>status('Playing');
+$('tabs').onclick=e=>{ if(!e.target.dataset.kind) return; kind=e.target.dataset.kind; [...$('tabs').children].forEach(b=>b.classList.toggle('active',b===e.target)); limit=100; render(); };
+$('search').oninput=()=>{limit=100; render()};
+$('groups').onchange=()=>{limit=100; render()};
+$('more').onclick=()=>{limit+=100; render()};
+$('prev').onclick=()=>zap(-1); $('next').onclick=()=>zap(1); $('liveList').onclick=()=>{ $('livePanel').hidden=!$('livePanel').hidden; refreshLive(); };
+$('liveSearch').oninput=refreshLive;
+['player','zap'].forEach(id=>{
+  const el=$(id); if(!el) return;
+  el.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+  el.addEventListener('touchend',e=>{
+    if(!touch||!e.changedTouches.length) return;
+    const p=e.changedTouches[0],dy=p.clientY-touch.y,dx=p.clientX-touch.x; touch=null;
+    if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.5) zap(dy<0?1:-1);
+  },{passive:true});
+});
 
-// R06: explicit provider contract; never emulate a device or bypass authorization.
-function quickAddress(raw){const u=new URL(raw.trim());if(u.protocol!=='https:'||u.username||u.password||u.hash)throw Error('Use an HTTPS provider URL without embedded login or fragment');return u.href}
-function quickList(body,base){if(!/^\s*#EXTM3U(?:\s|$)/.test(body.replace(/^\uFEFF/,'')))throw Error('Provider did not return M3U. A normal Stalker web page is not a supported API.');if(/#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(body))throw Error('Single HLS stream: use Play URL');const list=parse(body,base).filter(x=>x.url.startsWith('https:'));if(!list.length)throw Error('No HTTPS playable entries returned');return list}
-let quickSeq=0,quickAbort=null;const qs=t=>$('quickStatus').textContent=t;
-function quickModeHint(){const api=$('quickMode').value==='api';$('quickHint').textContent=api?'Only use a provider-documented endpoint accepting POST JSON {mac} and returning an authorized M3U playlist. Your MAC is sent to that URL. This is not a native Stalker login.':'Use the actual HTTPS M3U URL issued by your provider. MAC is not sent.';if(api)$('quickAuto').checked=false;$('quickAuto').disabled=api}
-$('quickMode').onchange=quickModeHint;$('quickMac').onblur=()=>{$('quickMac').value=normalizeMac($('quickMac').value)};
-$('quickRemember').onchange=()=>{if(!$('quickRemember').checked){setLocal('fox-quick-v6','');$('quickAuto').checked=false}};
-$('quickAuto').onchange=()=>{if($('quickAuto').checked&&!$('quickRemember').checked){$('quickAuto').checked=false;qs('Enable Remember first')}};
-async function quickConnect(){let url,mac=normalizeMac($('quickMac').value),mode=$('quickMode').value;try{url=quickAddress($('quickUrl').value);if((mac||mode==='api')&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac))throw Error('Enter all 12 hexadecimal MAC digits')}catch(e){qs(e.message);return}$('quickMac').value=mac;const seq=++quickSeq;quickAbort?.abort();portalAbort?.abort();++portalSeq;xcAbort?.abort();++xcSeq;++pendingRequest;const c=quickAbort=new AbortController();const timer=setTimeout(()=>c.abort(),25000);qs('Connecting…');try{const opts={signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};if(mode==='api'){opts.method='POST';opts.headers={'Content-Type':'application/json'};opts.body=JSON.stringify({mac})}const r=await fetch(url,opts);if(!r.ok)throw Error('HTTP '+r.status);const list=quickList(await r.text(),r.url||url);if(seq!==quickSeq)return;const v=$('player');v.pause();v.removeAttribute('src');v.load();items=list;playing=null;kind='ALL';for(const b of $('tabs').children)b.classList.toggle('active',b.dataset.kind==='ALL');limit=100;groups();render();refreshLive();qs('Playlist received • '+list.length+' streams (playback not yet tested)');diagnostic('Quick portal: '+list.length+' HTTPS streams received');if($('quickRemember').checked){if(!setLocal('fox-quick-v6',JSON.stringify({url,mac,mode,auto:mode==='m3u'&&$('quickAuto').checked})))qs('Playlist received • local storage unavailable')}else setLocal('fox-quick-v6','');$('library').scrollIntoView({block:'start'})}catch(e){if(seq===quickSeq){const m=e.name==='AbortError'?'Connection timeout':e instanceof TypeError?'Network / TLS / CORS / redirect blocked. Ask provider for a browser-compatible endpoint.':e.message;qs(m);diagnostic('Quick portal: '+m)}}finally{clearTimeout(timer)}}
-$('quickConnect').onclick=quickConnect;$('quickCancel').onclick=()=>{++quickSeq;quickAbort?.abort();qs('Connection cancelled')};$('quickForget').onclick=()=>{++quickSeq;quickAbort?.abort();setLocal('fox-quick-v6','');$('quickUrl').value='';$('quickMac').value='';$('quickRemember').checked=$('quickAuto').checked=false;qs('Profile forgotten')};
-try{const x=JSON.parse(getLocal('fox-quick-v6')||'null');$('quickMac').value=x?.mac||getLocal('fox-portal-mac')||'';if(x){$('quickUrl').value=x.url;$('quickMode').value=x.mode==='api'?'api':'m3u';$('quickRemember').checked=true;$('quickAuto').checked=!!x.auto}}catch{}quickModeHint();
-
-const presets = [{"name": "FC 1111", "address": "http://mag.dndnscloud.ru/c/"}, {"name": "FC 1112", "address": "http://barely51108.wd.business-cloud-8.ru/c/"}, {"name": "FC 1113", "address": "http://tv.business-cloud-8.ru/c/"}, {"name": "FC 1114", "address": "http://pro.business-cloud-8.ru/c/"}, {"name": "FC 1115", "address": "http://cf.business-cloud-8.ru/c/"}, {"name": "Default 6", "address": "http://cf.max9t9.live/c/"}, {"name": "FLY Portal 1", "address": "http://cdn4k.co/c/"}, {"name": "FLY Portal 2", "address": "http://satin.live/c/"}, {"name": "FLY Portal 3", "address": "http://starmaxx.live/c/"}];
-const presetKey='fox-preset-r7', configKey='fox-preset-config-r7';
-let configs={};try{configs=JSON.parse(getLocal(configKey)||'{}')||{}}catch{};
-const pick=$('preset');for(const [i,p] of presets.entries())pick.add(new Option(p.name,String(i)));pick.add(new Option('Custom provider','custom'));pick.value=getLocal(presetKey)||'0';if(!pick.value)pick.value='0';
-function showPreset(){const p=presets[Number(pick.value)],c=configs[pick.value];$('quickUrl').value=c?.url||'';$('quickMode').value=c?.mode==='m3u'?'m3u':'api';$('quickRemember').checked=!!c;$('quickAuto').checked=false;quickModeHint();$('presetNote').textContent=p?'R43 preset • HTTP Stalker reference. Browser requires a provider-approved HTTPS API.':'Enter your provider-approved HTTPS API in setup.';qs('Not connected');}
-function savePreset(){setLocal(presetKey,pick.value);const url=$('quickUrl').value.trim();if($('quickRemember').checked&&url)configs[pick.value]={url,mode:$('quickMode').value};else delete configs[pick.value];setLocal(configKey,JSON.stringify(configs));}
-pick.onchange=()=>{++quickSeq;quickAbort?.abort();showPreset();setLocal(presetKey,pick.value)};
-$('quickMac').value=getLocal('fox-portal-mac')||$('quickMac').value;
-$('quickConnect').onclick=()=>{const mac=normalizeMac($('quickMac').value);$('quickMac').value=mac;if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)){qs('Enter all 12 hexadecimal digits');return}setLocal('fox-portal-mac',mac);$('portalMac').value=mac;savePreset();if(!$('quickUrl').value.trim()){$('presetAdvanced').open=true;qs('This preset is a legacy HTTP Stalker portal. Ask provider for its HTTPS browser API or M3U export. MAC saved; not connected.');return}quickConnect()};
-showPreset();
+(function init(){
+  loadPresetUI();
+  quickModeHint();
+  const savedMac=getLocal('fox-r08-mac')||getLocal('fox-portal-mac')||'';
+  $('quickMac').value=savedMac;
+  $('quickAuto').checked=getLocal('fox-r08-auto')==='1';
+  $('deviceId').value=makeDeviceId();
+  const legacyQuick=getLocal('fox-quick-v6');
+  if(legacyQuick){
+    try{ const x=JSON.parse(legacyQuick); $('quickUrl').value=x.url||''; $('quickMode').value=x.mode==='api'?'api':'m3u'; quickModeHint(); }catch{}
+  }
+  $('groups').replaceChildren(new Option('All groups',''));
+  render(); refreshLive();
+  if($('quickAuto').checked && $('quickMac').value){ quickConnect(); }
+})();

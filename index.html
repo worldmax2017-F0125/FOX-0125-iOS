@@ -1,1 +1,123 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a0c12"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=7"><title>FOX-0125</title></head><body><header><img src="icon-192.png" alt=""><div><strong>FOX-0125</strong><small>iOS · PWA R07 PREMIUM</small></div><button id="lang">فارسی</button></header><main><section id="sources"><div class="eyebrow">01 / CONNECTION</div><div class="quickPortal"><div class="eyebrow">TVONLINE / PORTAL PLAYER</div><h2>Select portal</h2><label>Portal<select id="preset"></select></label><p id="presetNote" class="hint"></p><details id="presetAdvanced"><summary>Provider API setup / تنظیمات اتصال</summary><label>Provider HTTPS API or M3U URL<input id="quickUrl" type="url" placeholder="https://provider.example/playlist" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>Connection type<select id="quickMode"><option value="m3u">Provider M3U URL</option><option value="api">Provider-approved MAC API (POST)</option></select></label><p class="hint" id="quickHint">Use the actual HTTPS playlist URL issued by your provider. MAC is not transmitted in M3U mode.</p><label class="field"><input type="checkbox" id="quickRemember"> Remember URL and MAC locally (not encrypted)</label><label class="field"><input type="checkbox" id="quickAuto"> Auto connect (remembered M3U only)</label></details><label>MAC / ID<input id="quickMac" maxlength="24" placeholder="00:00:00:00:00:00" autocapitalize="characters" spellcheck="false"></label><div class="portalActions"><button id="quickConnect" class="gold">GO</button><button id="quickCancel" hidden>Cancel</button><button id="quickForget" hidden>Forget</button></div><p id="quickStatus" role="status" aria-live="polite">Disconnected</p></div><details><summary>Other sources / M3U</summary><h2 data-t="source">Add playlist</h2><form id="load"><input id="url" type="url" placeholder="https://…/playlist.m3u" autocomplete="off" autocapitalize="none" spellcheck="false" required><button data-t="load">Load M3U</button><button type="button" id="direct" data-t="direct">Play URL</button></form><label class="file"><span data-t="file">Import M3U file</span><input id="file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl,application/vnd.apple.mpegurl"></label></details><details><summary>Provider connection / اتصال سرویس</summary><p class="hint">Use an authorized HTTPS M3U export from your provider, not a Stalker login page.</p><label>Provider playlist URL<input id="providerUrl" type="url" placeholder="https://…/playlist.m3u" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button id="connectProvider" type="button">Connect playlist</button><label class="field"><input id="rememberProvider" type="checkbox"> Remember URL on this device (may contain credentials)</label><label class="field"><input id="autoProvider" type="checkbox"> Auto connect (requires remembered URL)</label><button id="forgetProvider" type="button">Forget connection</button><p id="connectionStatus" role="status"></p></details><details><summary>Xtream / اتصال حساب</summary><label>Server HTTPS<input id="xcServer" type="url" placeholder="https://provider.example:443" autocapitalize="none"></label><label>Username<input id="xcUser" autocomplete="off" autocapitalize="none"></label><label>Password<input id="xcPass" type="password" autocomplete="off"></label><button id="xcConnect">Connect Xtream</button><button id="xcDisconnect">Disconnect</button><label class="field"><input type="checkbox" id="xcRemember"> Remember credentials locally (not encrypted)</label><label class="field"><input type="checkbox" id="xcAuto"> Auto connect</label><p id="xcStatus" role="status" aria-live="polite"></p></details><details><summary>TVOnline / Portal Manager</summary><p class="hint">Add your provider-authorized profile. For MAC accounts, request an HTTPS M3U export from your provider. Native Stalker login is not supported.</p><label>Saved portals<select id="portalList"></select></label><div class="portalActions"><button id="portalNew">＋ Add Portal</button><button id="portalDelete">Delete</button></div><label>Profile name<input id="portalName" placeholder="TVOnline 1"></label><label>Portal address (optional)<input id="portalAddress" type="url" placeholder="https://provider.example/portal"></label><label>Authorized MAC (optional)<input id="profileMac" maxlength="24" placeholder="00:00:00:00:00:00"></label><label>Authorized HTTPS M3U URL<input id="portalPlaylist" type="url" autocomplete="off" placeholder="https://…/playlist.m3u"></label><label class="field"><input type="checkbox" id="portalRemember"> Remember playlist URL locally (may include credentials)</label><label class="field"><input type="checkbox" id="portalAuto"> Auto connect selected portal</label><div class="portalActions"><button id="portalSave">Save portal</button><button id="portalGo" class="gold">GO / CONNECT</button></div><p id="portalStatus" role="status" aria-live="polite"></p></details><details><summary>Connection diagnostics</summary><pre id="diag" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details><p class="hint" data-t="hint">HTTPS streams recommended. Playlist servers must allow browser access.</p></section><section id="watch"><div class="eyebrow">FOX PLAYER / LIVE & ON DEMAND</div><video id="player" controls playsinline preload="none"></video><div class="infobar"><h2 id="now">FOX PLAYER</h2><p id="status" role="status" aria-live="polite">Ready / آماده</p></div><div id="zap" hidden><button id="prev">▲ CH</button><button id="liveList">☰ LIVE</button><button id="next">▼ CH</button></div><div id="livePanel" hidden><input id="liveSearch" type="search" placeholder="Search live / جستجو"><div id="liveRows"></div></div></section><section id="library"><div class="eyebrow">02 / LIBRARY</div><div class="tabs" id="tabs"><button data-kind="ALL" class="active">ALL</button><button data-kind="LIVE">LIVE</button><button data-kind="VOD">VOD</button><button data-kind="SERIES">SERIES</button></div><input id="search" type="search" placeholder="Search channels"><select id="groups" aria-label="Group"></select><p id="count"></p><div id="channels"></div><button id="more" hidden>More / بیشتر</button></section><section id="device"><div class="eyebrow">03 / DEVICE</div><h2>Device ID / Portal MAC</h2><p class="hint">Local software ID — not hardware MAC.</p><input id="deviceId" readonly><button id="copyId">Copy ID</button><details><summary>Stored MAC / advanced</summary><label class="field">Authorized Portal MAC<input id="portalMac" placeholder="00:00:00:00:00:00" maxlength="24" autocapitalize="characters"></label><button id="saveMac">Save MAC</button><p id="idStatus" role="status"></p></details><small>MAC is stored locally only. Native Stalker login and subscription activation are unavailable. Quick Portal supports provider-approved API endpoints only. Use Xtream or an authorized M3U export.</small></section><nav class="dock"><a href="#watch">◉<span>Player</span></a><a href="#library">▤<span>Library</span></a><a href="#sources">＋<span>Connect</span></a><a href="#device">⚙<span>Device</span></a></nav><footer>F-0125 · R07 PREMIUM TEST · No telemetry<br><span data-t="privacy">Playlist data stays in this session.</span></footer></main><script src="app.js?v=7" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=8">
+  <title>FOX-0125</title>
+</head>
+<body>
+  <header class="topbar">
+    <img src="icon-192.png" alt="FOX-0125 icon">
+    <div>
+      <strong>FOX-0125</strong>
+      <small>iPhone · PWA R08 SIMPLE</small>
+    </div>
+  </header>
+
+  <main>
+    <section class="card hero" id="connectSection">
+      <div class="eyebrow">TVONLINE / SIMPLE CONNECT</div>
+      <h1>Portal Player</h1>
+      <p class="muted">Pick portal, enter MAC / ID, turn on Auto if you want, then tap GO.</p>
+
+      <label class="field">
+        <span>Portal</span>
+        <select id="preset">
+          <option value="auto">Automatic Portal</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>MAC / ID</span>
+        <input id="quickMac" maxlength="24" placeholder="00:1A:79:00:10:B3" autocapitalize="characters" spellcheck="false">
+      </label>
+
+      <label class="checkrow">
+        <input type="checkbox" id="quickAuto">
+        <span>Auto connect</span>
+      </label>
+
+      <div class="goRow">
+        <button id="quickConnect" class="gold big">GO</button>
+      </div>
+
+      <p id="quickStatus" class="status">Disconnected</p>
+
+      <details class="advanced">
+        <summary>Advanced / Provider endpoint</summary>
+        <p class="muted">For browser playback, your provider may need to give you an HTTPS M3U URL or compatible HTTPS API. These settings stay hidden unless you need them.</p>
+        <label class="field">
+          <span>Provider HTTPS API or M3U URL</span>
+          <input id="quickUrl" type="url" placeholder="https://provider.example/playlist.m3u" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Connection type</span>
+          <select id="quickMode">
+            <option value="m3u">Provider M3U URL</option>
+            <option value="api">Provider-approved MAC API (POST)</option>
+          </select>
+        </label>
+        <p id="quickHint" class="muted">Use the actual HTTPS playlist URL issued by your provider.</p>
+      </details>
+    </section>
+
+    <section class="card playerCard" id="watch">
+      <div class="eyebrow">FOX PLAYER</div>
+      <video id="player" controls playsinline preload="none"></video>
+      <div class="playerInfo">
+        <h2 id="now">FOX PLAYER</h2>
+        <p id="status" class="status">Ready</p>
+      </div>
+      <div id="zap" hidden>
+        <button id="prev">▲ CH</button>
+        <button id="liveList">☰ LIVE</button>
+        <button id="next">▼ CH</button>
+      </div>
+      <div id="livePanel" hidden>
+        <input id="liveSearch" type="search" placeholder="Search live">
+        <div id="liveRows"></div>
+      </div>
+    </section>
+
+    <section class="card" id="library">
+      <div class="eyebrow">LIBRARY</div>
+      <div class="tabs" id="tabs">
+        <button data-kind="ALL" class="active">ALL</button>
+        <button data-kind="LIVE">LIVE</button>
+        <button data-kind="VOD">VOD</button>
+        <button data-kind="SERIES">SERIES</button>
+      </div>
+      <input id="search" type="search" placeholder="Search channels">
+      <select id="groups" aria-label="Group"><option value="">All groups</option></select>
+      <p id="count" class="muted">0 / 0</p>
+      <div id="channels"></div>
+      <button id="more" hidden>More</button>
+    </section>
+
+    <section class="card deviceCard" id="deviceSection">
+      <div class="eyebrow">DEVICE</div>
+      <h2>Stored ID / MAC</h2>
+      <input id="deviceId" readonly>
+      <div class="row2">
+        <button id="copyId">Copy ID</button>
+        <button id="saveMac">Save MAC / ID</button>
+      </div>
+      <p id="idStatus" class="status"></p>
+      <small class="muted">R08 keeps the screen simple. Legacy HTTP Stalker portals can appear in the list, but browser playback still depends on a provider-compatible HTTPS endpoint.</small>
+    </section>
+
+    <footer>
+      F-0125 · R08 SIMPLE CONNECT · No telemetry<br>
+      <span class="muted">Simple portal UI, MAC / ID save, auto connect, player and library kept.</span>
+    </footer>
+  </main>
+
+  <script src="app.js?v=8" defer></script>
+</body>
+</html>

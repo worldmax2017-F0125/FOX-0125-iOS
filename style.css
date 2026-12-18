@@ -2,3 +2,5 @@
 .portalActions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.portalActions button{flex:1}.gold{background:#eac17a!important;color:#10131c!important;font-weight:700}
 
 .quickPortal{padding:16px;border:1px solid #80673d;border-radius:16px;background:linear-gradient(145deg,#222431,#111722);margin-bottom:20px}.quickPortal label{display:block;margin-top:8px}#quickMac,#quickUrl{direction:ltr}#quickStatus{color:var(--gold);overflow-wrap:anywhere;line-height:1.5}.quickPortal .gold{flex:2}
+
+#preset{font-size:19px;min-height:54px}.quickPortal #quickConnect{font-size:22px;min-height:55px}.quickPortal #quickMac{font-family:monospace;font-size:19px;min-height:54px}.quickPortal details{margin-bottom:12px}
